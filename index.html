@@ -32,6 +32,7 @@ td{border-bottom:1px solid var(--line);padding:4px 5px;vertical-align:top}
 td input,td select{width:100%;padding:5px 6px}
 td.num,th.num{text-align:left;white-space:nowrap}
 td input.n{text-align:left;direction:ltr}
+html[dir=ltr] th{text-align:left}html[dir=ltr] td.num,html[dir=ltr] th.num,html[dir=ltr] td input.n{text-align:right}html[dir=ltr] .kpi .v{text-align:left}
 .btn{background:var(--ap);color:#fff;border:none;border-radius:9px;padding:8px 16px;font-weight:700;cursor:pointer;font-size:13px}
 .btn:hover{background:var(--apd)}
 .btn.sec{background:#fff;color:var(--ap);border:1px solid var(--ap)}
@@ -82,6 +83,7 @@ ul.notes{margin:4px 0;padding-inline-start:20px} ul.notes li{margin:3px 0}
   <span class="badge">أعناب</span>
   <span class="sp"></span>
   <span id="who" class="muted"></span>
+  <button id="langBtn" class="btn small sec" onclick="setLang(LANG === 'en' ? 'ar' : 'en')">English</button>
 </header>
 
 <div id="login" class="hidden">
@@ -254,7 +256,7 @@ function initGoogle() {
   if (!(window.google && google.accounts && google.accounts.id)) return false;
   google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogleCredential,
     hd: ALLOWED_DOMAIN, auto_select: true, cancel_on_tap_outside: false });
-  google.accounts.id.renderButton($('#gBtn'), { theme: 'filled_blue', size: 'large', text: 'signin_with', locale: 'ar' });
+  google.accounts.id.renderButton($('#gBtn'), { theme: 'filled_blue', size: 'large', text: 'signin_with', locale: LANG });
   return true;
 }
 function showLogin(text) {
@@ -313,6 +315,146 @@ function h(tag, attrs, ...kids) {
 }
 const n = v => { const x = parseFloat(String(v === undefined || v === null ? '' : v).replace(/,/g, '')); return isFinite(x) ? x : 0; };
 const nn = v => (v === '' || v === null || v === undefined || !isFinite(parseFloat(v))) ? null : parseFloat(v);
+/* ===================== Language (Arabic / English) =====================
+   The page is written in Arabic. In English mode every interface text on
+   screen is swapped from this dictionary as it appears. Data stays as it is
+   (project names, vendor names, booklet notes, what users type), and the
+   Excel export keeps its Arabic layout. */
+const EN = {
+  'أداة تسعير المشاريع': 'Project Pricing Tool', 'أعناب': 'Aanaab', 'الدخول': 'Sign in',
+  'ادخل بحساب جوجل بتاع أعناب (إيميل الشركة).': 'Sign in with your Aanaab Google account (company email).',
+  'تسعير جديد': 'New pricing', 'أرشيف التسعير': 'Pricing archive', 'العروض المحفوظة': 'Saved offers',
+  '١. الكراسة': '1. Tender booklet', '٢. بيانات المشروع': '2. Project details', '٣. جدول الكميات (اللي هيروح للعميل)': '3. Bill of quantities (goes to the client)',
+  '٤. فريق أعناب': '4. Aanaab team', '٥. الموردون والخدمات الخارجية': '5. Vendors and external services', '٦. السفر': '6. Travel',
+  '٧. السعر والهوامش': '7. Price and margins', '٨. مشاريع مشابهة من الأرشيف': '8. Similar projects from the archive', '٩. شروط الكراسة والمخاطر والأسئلة': '9. Booklet terms, risks and questions',
+  'ارفع الكراسة وملاحقها (PDF)، والأداة تقرأها وتقترح التسعير': 'Upload the booklet and its annexes (PDF) and the tool reads them and suggests pricing',
+  'ملاحظات تساعد القراءة (اختياري)': 'Notes to help the reading (optional)', 'اقرأ الكراسة': 'Read the booklet', 'إدخال يدوي': 'Manual entry',
+  'لصق بنود من الكراسة': 'Paste items from the booklet', 'أضف البنود': 'Add the items', ' جاري القراءة...': ' Reading...', 'جاري القراءة...': 'Reading...',
+  'القراءة الآلية غير مفعلة حاليًا. تقدر تدخل البنود يدويًا، والأداة هتجيب لك الأسعار المرجعية من الأرشيف.': 'Automatic reading is off for now. You can enter the items by hand and the tool will bring reference prices from the archive.',
+  'القراءة بتاخد من دقيقة لثلاث دقايق حسب حجم الكراسة.': 'Reading takes one to three minutes depending on the booklet size.',
+  'اسم المشروع': 'Project name', 'العميل': 'Client', 'رقم الكراسة': 'Booklet no.', 'مدة التنفيذ (شهر)': 'Duration (months)', 'مكان التنفيذ': 'Location',
+  'آخر موعد للتقديم': 'Submission deadline', 'سريان العرض (يوم)': 'Offer validity (days)', 'الضريبة في جدول الكميات': 'VAT in the bill of quantities',
+  'م': '#', 'البند': 'Item', 'الوحدة': 'Unit', 'الكمية': 'Qty', 'سعر مرجعي من الأرشيف': 'Archive reference price', 'الوزن %': 'Weight %', 'الوزن': 'Weight',
+  'سعر الوحدة': 'Unit price', 'الإجمالي': 'Total', 'ملاحظة': 'Note', 'ملاحظة (ليه البند ده)': 'Note (why this line)', '+ بند': '+ Item',
+  'الأوزان حسب التكلفة': 'Weights by cost', 'الأوزان حسب الأسعار المرجعية': 'Weights by reference prices', 'أوزان متساوية حسب الكمية': 'Equal weights by quantity',
+  'السعر المرجعي = وسيط أسعار البنود المشابهة في الأرشيف. الوزن يوزّع السعر النهائي على البنود.': 'Reference price = median price of similar items in the archive. The weight spreads the final price over the items.',
+  'الإجمالي قبل الضريبة': 'Total before VAT', 'فرق التقريب: ': 'Rounding difference: ',
+  'المسار': 'Workstream', 'المستوى': 'Level', 'العدد': 'People', 'التفرغ %': 'Capacity %', 'الأشهر': 'Months', 'الأيام': 'Days', 'سعر اليوم': 'Day rate',
+  'التكلفة': 'Cost', '+ سطر فريق': '+ Team line', 'الإدارة': 'Management', 'المحتوى': 'Content', 'المنصة': 'Platform',
+  'بأسعار التسعير اليومية. الأيام = الأشهر × أيام العمل في الشهر': 'At daily pricing rates. Days = months × working days per month',
+  'تكلفة الوحدة': 'Unit cost', 'أساس الحساب': 'Basis', 'مصدر السعر': 'Price source', 'يخدم بند': 'For item', 'عام': 'General', '+ سطر مورد': '+ Vendor line',
+  'الكتالوج': 'Catalog', 'الأرشيف': 'Archive', 'تقدير': 'Estimate', 'يحتاج عرض سعر': 'Needs a quote', 'يدوي': 'Manual',
+  'اختر من كتالوج الموردين أو اكتب بندًا جديدًا': 'Pick from the vendor catalog or type a new item', '+ سطر سفر': '+ Travel line',
+  'هامش على الفريق (GM) %': 'Margin on team (GM) %', 'مخصص مصروفات الموردين %': 'Vendor expense provision %', 'مخصص مصروفات السفر %': 'Travel expense provision %',
+  'الهامش الصافي = الهوامش + (تكلفة الفريق − تكلفة الفريق ÷': 'Net margin = margins + (team cost − team cost ÷',
+  '). الهامش الإجمالي بالمرتبات الفعلية بيتحسب عند الإدارة المالية بس.': '). Gross margin with actual salaries is worked out by Finance only.',
+  'السعر قبل الضريبة': 'Price before VAT', 'الهامش الصافي': 'Net margin', 'الموردون والسفر من السعر': 'Vendors and travel as % of price',
+  'تكلفة الفريق': 'Team cost', 'الموردون': 'Vendors', 'السفر': 'Travel', 'السعر الشهري': 'Monthly price', 'جزئي': 'Partial',
+  'مفيش بنود مشابهة كفاية': 'Not enough similar items', 'تكلفة الموردين والسفر': 'Vendor and travel cost',
+  'رقم العرض': 'Offer no.', 'حالة العرض': 'Offer status', 'مسودة': 'Draft', 'مقدَّم': 'Submitted', 'فائز': 'Won', 'غير فائز': 'Lost', 'ملغي': 'Cancelled',
+  'تنزيل الإكسل': 'Download Excel', 'حفظ الإكسل في درايف': 'Save Excel to Drive', 'حفظ العرض': 'Save offer', 'عرض جديد': 'New offer',
+  'تظهر هنا بعد قراءة الكراسة.': 'Shows here after the booklet is read.', 'أضف بنود المشروع عشان تظهر المشاريع المشابهة.': 'Add the project items to see similar projects.',
+  'المشروع': 'Project', 'السعر': 'Price', 'المدة': 'Duration', 'سبب التشابه': 'Why similar', 'ليه مشابه': 'Why similar', 'تشابه في البنود والاسم': 'Similar items and name',
+  'ابدأ تسعير جديد من المشروع ده': 'Start new pricing from this project', 'افتح': 'Open', 'حذف': 'Delete', 'التفاصيل': 'Details',
+  'ملخص المشروع': 'Project summary', 'ملخص': 'Summary', 'مدة التنفيذ': 'Duration', 'سريان العرض': 'Offer validity', 'الضريبة': 'VAT',
+  'الضمان الابتدائي': 'Bid bond', 'جدول الدفعات': 'Payment schedule', 'الغرامات': 'Penalties', 'التعاقد من الباطن': 'Subcontracting', 'نموذج العرض المالي': 'Financial offer form',
+  'مخاطر': 'Risks', 'مخاطرة': 'Risk', 'أسئلة للتوضيح قبل التسعير': 'Questions to clarify before pricing', 'سؤال للتوضيح': 'Question',
+  'ابحث باسم العميل أو المشروع أو بند': 'Search by client, project or item', 'اعرض النسخ القديمة': 'Show old versions', 'نسخة قديمة': 'Old version',
+  'العروض اللي اتحفظت من الأداة. افتح أي عرض وكمّل عليه أو ابدأ منه عرض جديد.': 'Offers saved from the tool. Open any offer to continue it or start a new one from it.',
+  'التاريخ': 'Date', 'بواسطة': 'By', 'الحالة': 'Status', 'مفيش عروض محفوظة لسه.': 'No saved offers yet.', 'عرض غير محفوظ': 'Unsaved offer',
+  'اضغط لعرض البنود المشابهة': 'Click to see similar items', ' للوحدة ': ' per unit ', 'لا يوجد مشابه': 'No similar item', 'بند مشابه في الأرشيف': 'Similar archive item',
+  'مثال: التنفيذ حضوري في الرياض، والمحتوى موجود عند العميل': 'Example: delivery in person in Riyadh, and the client has the content',
+  'كل بند في سطر. ممكن تكتب: البند | الوحدة | الكمية': 'One item per line. You can write: item | unit | qty',
+  'اختار ملف الكراسة الأول.': 'Choose the booklet file first.',
+  'حجم الملفات أكبر من 30 ميجا. ارفع نطاق العمل وجدول الكميات والملاحق المهمة بس.': 'The files are over 30 MB. Upload only the scope of work, the bill of quantities and the key annexes.',
+  'تمت قراءة الكراسة. راجع البنود والكميات والأسعار قبل التصدير، خصوصًا البنود المعلّمة «يحتاج عرض سعر».': 'The booklet was read. Check the items, quantities and prices before exporting, especially lines marked "Needs a quote".',
+  'اربط سطور الموردين ببنود جدول الكميات (عمود «يخدم بند») عشان الأوزان تتحسب من التكلفة.': 'Link vendor lines to bill-of-quantities items (the "For item" column) so weights can follow cost.',
+  'بدأنا من مشروع سابق. عدّل الكميات والمدة حسب الكراسة الجديدة.': 'Started from a past project. Adjust quantities and duration to the new booklet.',
+  'تبدأ عرض جديد؟ أي تعديلات مش محفوظة هتضيع.': 'Start a new offer? Any unsaved changes will be lost.',
+  'تم تجهيز الملف. لو التنزيل ما اشتغلش، استخدم «حفظ الإكسل في درايف».': 'The file is ready. If the download does not start, use "Save Excel to Drive".',
+  'جاري الحفظ في درايف...': 'Saving to Drive...', 'مكتبة الإكسل لم تُحمَّل. تأكد من الاتصال بالإنترنت.': 'The Excel library did not load. Check your internet connection.',
+  'خطأ غير معروف': 'Unknown error', 'لم يتم ضبط رابط الخادم (API_URL).': 'The server link (API_URL) is not set.',
+  'الصفحة دي محتاجة رابط الخادم (API_URL) قبل الاستخدام.': 'This page needs the server link (API_URL) before use.',
+  'الأداة متاحة لحسابات أعناب بس. لو ده إيميل أعناب، كلّم الإدارة المالية.': 'The tool is for Aanaab accounts only. If this is an Aanaab email, contact Finance.',
+  'الدخول ما اتأكدش. ادخل بحساب أعناب.': 'Sign-in could not be confirmed. Sign in with your Aanaab account.',
+  'انتهت الجلسة. ادخل تاني بحساب أعناب.': 'Your session ended. Sign in again with your Aanaab account.',
+  'انتهت الجلسة. ادخل تاني بحساب أعناب، وبعدين كرر آخر خطوة.': 'Your session ended. Sign in again with your Aanaab account, then repeat the last step.',
+  'حسابك مش مضاف في قائمة المستخدمين. كلّم الإدارة المالية.': 'Your account is not on the users list. Contact Finance.',
+  'مش قادر أوصل للخادم. اتأكد من رابط API_URL وإن النشر متاح لـ Anyone.': 'Cannot reach the server. Check the API_URL link and that the deployment allows Anyone.',
+  'معرّف الدخول بجوجل لسه مش متحط في تاب Settings في شيت قاعدة البيانات (google_client_id).': 'The Google sign-in ID is not set yet in the Settings tab of the database sheet (google_client_id).',
+  'مفيش موردين مسجلين للخدمة دي.': 'No vendors recorded for this service.', 'اختار': 'Pick', 'شيل المورد': 'Remove vendor', 'المورد': 'Vendor',
+  'شركة': 'Company', 'فرد': 'Individual', 'اشتغلنا معاه': 'Worked with us', 'شغال معانا': 'Working with us now',
+  'مرشح (لسه ما اتواصلناش)': 'Shortlisted (not contacted yet)', 'اتواصلنا ومفيش تعامل': 'Contacted, no work yet',
+  'أيوه': 'Yes', 'لأ': 'No', 'ممكن': 'Maybe', 'عربي': 'عربي',
+  'أيام العمل في الشهر': 'Working days per month', 'اقتراح القراءة': 'Reading suggestion', 'الصافي': 'Net', 'موردون وسفر': 'Vendors and travel',
+  'المدة (شهر)': 'Duration (months)', 'ملاحظات': 'Notes', 'جدول الكميات': 'Bill of quantities', 'مشاريع مشابهة': 'Similar projects', 'المشروع اللي بدأنا منه': 'Project we started from'
+};
+const EN_PATTERNS = [
+  [/^موردين للخدمة دي: (\d+) اشتغلنا معاهم(?:، و(\d+) مرشحين)?$/, (m, a, b) => 'Vendors for this service: ' + a + ' worked with us' + (b ? ', ' + b + ' shortlisted' : '')],
+  [/^مجموع الأوزان: (.+?)%( \(بيتوزع بالنسبة\))?$/, (m, a, b) => 'Total weights: ' + a + '%' + (b ? ' (spread proportionally)' : '')],
+  [/^فرق التقريب: (.+)$/, (m, a) => 'Rounding difference: ' + a],
+  [/^شامل الضريبة ([\d,.]+)$/, (m, a) => 'Incl. VAT ' + a],
+  [/^([\d,.\-−]+) ريال — الحد ([\d.,%]+)$/, (m, a, b) => a + ' SAR · limit ' + b],
+  [/^الحد الأقصى ([\d.,%]+)$/, (m, a) => 'Max ' + a],
+  [/^هامش الفريق ([\d,.]+)$/, (m, a) => 'Team margin ' + a],
+  [/^مخصص ([\d,.]+)$/, (m, a) => 'Provision ' + a],
+  [/^على ([\d.]+) شهر$/, (m, a) => 'over ' + a + ' months'],
+  [/^يغطي (\d+) من (\d+) بند(?: — الفرق (.+))?$/, (m, a, b, c) => 'Covers ' + a + ' of ' + b + ' items' + (c ? ' · difference ' + c : '')],
+  [/^(\d+) مرجع$/, (m, a) => a + ' refs'], [/^(\d+) مشروع$/, (m, a) => a + ' projects'],
+  [/^([\d.,]+) ش$/, (m, a) => a + ' mo'], [/^([\d.,]+) شهر$/, (m, a) => a + ' months'], [/^([\d.,]+) يوم$/, (m, a) => a + ' days'],
+  [/^رقم العرض: (.+)$/, (m, a) => 'Offer no.: ' + a], [/^اتحفظ برقم (.+)$/, (m, a) => 'Saved as ' + a],
+  [/^اتحفظ في درايف: (.+)$/, (m, a) => 'Saved to Drive: ' + a], [/^ما اتحفظش: (.+)$/, (m, a) => 'Not saved: ' + a],
+  [/^تعذر تحميل البيانات: (.+)$/, (m, a) => 'Could not load the data: ' + a], [/^ما قدرتش أقرا الكراسة: (.+)$/, (m, a) => 'Could not read the booklet: ' + a],
+  [/^المورد: (.+)$/, (m, a) => 'Vendor: ' + a], [/^ملاحظات: (.+)$/, (m, a) => 'Notes: ' + a], [/^المشاريع: (.+)$/, (m, a) => 'Projects: ' + a],
+  [/^تقييم الجودة (\S+) من 5(?: · نتعامل تاني: (.+))?$/, (m, a, b) => 'Quality ' + a + ' of 5' + (b ? ' · Rehire: ' + (EN[b] || b) : '')],
+  [/^(.+) · (.+)$/, (m) => m.split(' · ').map(x => EN[x] || x).join(' · ')],
+  [/^(.+):$/, (m, a) => EN[a] !== undefined ? EN[a] + ':' : m]
+];
+let LANG = (() => { try { return localStorage.getItem('aanaab_pricing_lang') === 'en' ? 'en' : 'ar'; } catch (e) { return 'ar'; } })();
+function trText(s) {
+  if (LANG !== 'en' || !s || !/[\u0600-\u06FF]/.test(s)) return s;
+  const lead = s.match(/^\s*/)[0], trail = s.match(/\s*$/)[0], core = s.trim();
+  if (EN[s] !== undefined) return EN[s];
+  if (EN[core] !== undefined) return lead + EN[core] + trail;
+  for (const [re, fn] of EN_PATTERNS) { const m = core.match(re); if (m) return lead + fn(...m) + trail; }
+  return s;
+}
+const T = s => trText(s);
+const I18N_ATTRS = ['placeholder', 'title'];
+function trNode(root) {
+  if (!root) return;
+  if (root.nodeType === 3) {
+    const p = root.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)) return;
+    if (root.__ar === undefined || (root.nodeValue !== root.__en && root.nodeValue !== root.__ar)) root.__ar = root.nodeValue;
+    const v = LANG === 'en' ? trText(root.__ar) : root.__ar; root.__en = v;
+    if (root.nodeValue !== v) root.nodeValue = v;
+    return;
+  }
+  if (root.nodeType !== 1 || /^(SCRIPT|STYLE)$/.test(root.nodeName)) return;
+  I18N_ATTRS.forEach(a => {
+    if (!root.hasAttribute(a)) return;
+    const key = '__ar_' + a, cur = root.getAttribute(a);
+    if (root[key] === undefined || (cur !== root[key] && cur !== trText(root[key]))) root[key] = cur;
+    const v = LANG === 'en' ? trText(root[key]) : root[key]; if (cur !== v) root.setAttribute(a, v);
+  });
+  root.childNodes.forEach(trNode);
+}
+function applyLang() {
+  document.documentElement.lang = LANG; document.documentElement.dir = LANG === 'en' ? 'ltr' : 'rtl';
+  document.title = LANG === 'en' ? 'Project Pricing Tool - Aanaab' : 'أداة تسعير المشاريع - أعناب';
+  const b = document.getElementById('langBtn'); if (b) b.textContent = LANG === 'en' ? 'عربي' : 'English';
+  trNode(document.body);
+}
+function setLang(l) {
+  LANG = l; try { localStorage.setItem('aanaab_pricing_lang', l); } catch (e) {}
+  applyLang();
+  if (window.google && google.accounts && google.accounts.id && GOOGLE_CLIENT_ID && document.getElementById('gBtn')) {
+    try { google.accounts.id.renderButton(document.getElementById('gBtn'), { theme: 'filled_blue', size: 'large', text: 'signin_with', locale: LANG }); } catch (e) {}
+  }
+}
+new MutationObserver(ms => { if (LANG !== 'en') return; ms.forEach(m => m.addedNodes.forEach(trNode)); })
+  .observe(document.body, { childList: true, subtree: true });
+
 const fmt = (v, d = 0) => (isFinite(v) ? Number(v) : 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 const pct = v => isFinite(v) ? (v * 100).toFixed(1) + '%' : '—';
 const r2 = v => Math.round((v + Number.EPSILON) * 100) / 100;
@@ -990,12 +1132,13 @@ function wire() {
   $('#btnExcel').onclick = downloadExcel;
   $('#btnDrive').onclick = saveExcelDrive;
   $('#btnSave').onclick = saveOffer;
-  $('#btnNew').onclick = () => { if (confirm('تبدأ عرض جديد؟ أي تعديلات مش محفوظة هتضيع.')) { S = blankState(); renderAll(); msg($('#globalMsg'), ''); } };
+  $('#btnNew').onclick = () => { if (confirm(T('تبدأ عرض جديد؟ أي تعديلات مش محفوظة هتضيع.'))) { S = blankState(); renderAll(); msg($('#globalMsg'), ''); } };
   $('#arQ').oninput = renderArchive; $('#arOld').onchange = renderArchive;
   if (!inAppsScript && !window.__MOCK_API && !API_READY)
     msg($('#lgMsg'), 'الصفحة دي محتاجة رابط الخادم (API_URL) قبل الاستخدام.', 'err');
 }
 wire();
+applyLang();
 if (inAppsScript || window.__MOCK_API) boot();
 else {
   try { idToken = sessionStorage.getItem('aanaab_pricing_tok') || null; } catch (e) {}
