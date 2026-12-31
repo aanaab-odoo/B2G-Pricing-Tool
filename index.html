@@ -105,9 +105,9 @@ ul.notes{margin:4px 0;padding-inline-start:20px} ul.notes li{margin:3px 0}
     <div id="globalMsg"></div>
 
     <section class="card">
-      <h2>١. الكراسة <span class="hint">ارفع الكراسة وملاحقها (PDF)، والأداة تقرأها وتقترح التسعير</span></h2>
+      <h2>١. الكراسة <span class="hint">ارفع الكراسة وملاحقها (PDF أو وورد أو إكسل أو نص)، والأداة تقرأها وتقترح التسعير</span></h2>
       <div class="row">
-        <input type="file" id="pdfs" accept="application/pdf" multiple>
+        <input type="file" id="pdfs" accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls" multiple>
         <button class="btn" id="btnAnalyze">اقرأ الكراسة</button>
         <button class="btn sec" id="btnManual">إدخال يدوي</button>
         <span id="anMsg" class="muted"></span>
@@ -290,7 +290,10 @@ function api(action, payload) {
   if (!API_READY) return Promise.reject(new Error('لم يتم ضبط رابط الخادم (API_URL).'));
   return getToken().then(tok => fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({ action, payload: payload || {}, id_token: tok }) }))
-    .then(r => r.json()).then(unwrap);
+    .then(r => r.text()).then(t => { try { return JSON.parse(t); } catch (e) {
+      throw new Error(action === 'analyze'
+        ? 'القراءة خدت وقت أطول من المسموح في جوجل (6 دقايق). ارفع نطاق العمل وجدول الكميات والملاحق المهمة بس، وجرّب تاني.'
+        : 'الخادم رد برد مش مفهوم. جرّب تاني.'); } }).then(unwrap);
 }
 function unwrap(r) {
   if (!r || !r.ok) { const e = new Error((r && (r.message || r.error)) || 'خطأ غير معروف'); e.code = r && r.error; throw e; }
@@ -328,6 +331,7 @@ const EN = {
   '٤. فريق أعناب': '4. Aanaab team', '٥. الموردون والخدمات الخارجية': '5. Vendors and external services', '٦. السفر': '6. Travel',
   '٧. السعر والهوامش': '7. Price and margins', '٨. مشاريع مشابهة من الأرشيف': '8. Similar projects from the archive', '٩. شروط الكراسة والمخاطر والأسئلة': '9. Booklet terms, risks and questions',
   'ارفع الكراسة وملاحقها (PDF)، والأداة تقرأها وتقترح التسعير': 'Upload the booklet and its annexes (PDF) and the tool reads them and suggests pricing',
+  'ارفع الكراسة وملاحقها (PDF أو وورد أو إكسل أو نص)، والأداة تقرأها وتقترح التسعير': 'Upload the booklet and its annexes (PDF, Word, Excel or text) and the tool reads them and suggests pricing',
   'ملاحظات تساعد القراءة (اختياري)': 'Notes to help the reading (optional)', 'اقرأ الكراسة': 'Read the booklet', 'إدخال يدوي': 'Manual entry',
   'لصق بنود من الكراسة': 'Paste items from the booklet', 'أضف البنود': 'Add the items', ' جاري القراءة...': ' Reading...', 'جاري القراءة...': 'Reading...',
   'القراءة الآلية غير مفعلة حاليًا. تقدر تدخل البنود يدويًا، والأداة هتجيب لك الأسعار المرجعية من الأرشيف.': 'Automatic reading is off for now. You can enter the items by hand and the tool will bring reference prices from the archive.',
@@ -373,7 +377,14 @@ const EN = {
   'تبدأ عرض جديد؟ أي تعديلات مش محفوظة هتضيع.': 'Start a new offer? Any unsaved changes will be lost.',
   'تم تجهيز الملف. لو التنزيل ما اشتغلش، استخدم «حفظ الإكسل في درايف».': 'The file is ready. If the download does not start, use "Save Excel to Drive".',
   'جاري الحفظ في درايف...': 'Saving to Drive...', 'مكتبة الإكسل لم تُحمَّل. تأكد من الاتصال بالإنترنت.': 'The Excel library did not load. Check your internet connection.',
-  'خطأ غير معروف': 'Unknown error', 'لم يتم ضبط رابط الخادم (API_URL).': 'The server link (API_URL) is not set.',
+  'خطأ غير معروف': 'Unknown error',
+  'مكتبة قراءة الملف ما اتحملتش. تأكد من الاتصال بالإنترنت.': 'The file-reading library did not load. Check your internet connection.',
+  'ملفات وورد القديمة (.doc) مش مدعومة. افتحه في وورد واحفظه بصيغة .docx.': 'Old Word files (.doc) are not supported. Open it in Word and save it as .docx.',
+  'القراءة خدت وقت أطول من المسموح في جوجل (6 دقايق). ارفع نطاق العمل وجدول الكميات والملاحق المهمة بس، وجرّب تاني.': 'The reading took longer than Google allows (6 minutes). Upload only the scope of work, the bill of quantities and the key annexes, then try again.',
+  'الخادم رد برد مش مفهوم. جرّب تاني.': 'The server sent a reply that could not be read. Try again.',
+  'رفضت الخدمة قراءة الملف. جرّب الإدخال اليدوي.': 'The service declined to read the file. Try manual entry.',
+  'القراءة طلعت بشكل ناقص. جرّب تاني.': 'The reading came back incomplete. Try again.',
+  'رد القراءة طلع أطول من الحد المسموح. ارفع نطاق العمل وجدول الكميات والملاحق المهمة بس، أو اكتب في الملاحظات إيه الجزء المطلوب تسعيره.': 'The reading came back longer than the limit. Upload only the scope of work, the bill of quantities and the key annexes, or say in the notes which part to price.', 'لم يتم ضبط رابط الخادم (API_URL).': 'The server link (API_URL) is not set.',
   'الصفحة دي محتاجة رابط الخادم (API_URL) قبل الاستخدام.': 'This page needs the server link (API_URL) before use.',
   'الأداة متاحة لحسابات أعناب بس. لو ده إيميل أعناب، كلّم الإدارة المالية.': 'The tool is for Aanaab accounts only. If this is an Aanaab email, contact Finance.',
   'الدخول ما اتأكدش. ادخل بحساب أعناب.': 'Sign-in could not be confirmed. Sign in with your Aanaab account.',
@@ -404,7 +415,7 @@ const EN_PATTERNS = [
   [/^([\d.,]+) ش$/, (m, a) => a + ' mo'], [/^([\d.,]+) شهر$/, (m, a) => a + ' months'], [/^([\d.,]+) يوم$/, (m, a) => a + ' days'],
   [/^رقم العرض: (.+)$/, (m, a) => 'Offer no.: ' + a], [/^اتحفظ برقم (.+)$/, (m, a) => 'Saved as ' + a],
   [/^اتحفظ في درايف: (.+)$/, (m, a) => 'Saved to Drive: ' + a], [/^ما اتحفظش: (.+)$/, (m, a) => 'Not saved: ' + a],
-  [/^تعذر تحميل البيانات: (.+)$/, (m, a) => 'Could not load the data: ' + a], [/^ما قدرتش أقرا الكراسة: (.+)$/, (m, a) => 'Could not read the booklet: ' + a],
+  [/^تعذر تحميل البيانات: (.+)$/, (m, a) => 'Could not load the data: ' + a], [/^ما قدرتش أقرا الكراسة: (.+)$/, (m, a) => 'Could not read the booklet: ' + (EN[a] || a)],
   [/^المورد: (.+)$/, (m, a) => 'Vendor: ' + a], [/^ملاحظات: (.+)$/, (m, a) => 'Notes: ' + a], [/^المشاريع: (.+)$/, (m, a) => 'Projects: ' + a],
   [/^تقييم الجودة (\S+) من 5(?: · نتعامل تاني: (.+))?$/, (m, a, b) => 'Quality ' + a + ' of 5' + (b ? ' · Rehire: ' + (EN[b] || b) : '')],
   [/^(.+) · (.+)$/, (m) => m.split(' · ').map(x => EN[x] || x).join(' · ')],
@@ -823,6 +834,45 @@ function renderSimilar() {
 function readFileB64(f) {
   return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(f); });
 }
+/* ---- Booklet files: PDF goes as is; Word, Excel and text go as plain text (fewer tokens, faster) ---- */
+const LIBS = { mammoth: 'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js', XLSX: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js' };
+function loadLib(name) {
+  if (window[name]) return Promise.resolve(window[name]);
+  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = LIBS[name];
+    sc.onload = () => window[name] ? res(window[name]) : rej(new Error('lib')); sc.onerror = () => rej(new Error('lib')); document.head.append(sc); })
+    .catch(() => { throw new Error('مكتبة قراءة الملف ما اتحملتش. تأكد من الاتصال بالإنترنت.'); });
+}
+function htmlToText(html) {
+  const box = document.createElement('div'); box.innerHTML = html; const out = [];
+  const walk = el => {
+    for (const n of el.childNodes) {
+      if (n.nodeType === 3) { const t = n.nodeValue.replace(/\s+/g, ' ').trim(); if (t) out.push(t); continue; }
+      if (n.nodeType !== 1) continue;
+      if (n.tagName === 'TABLE') { out.push('\n' + Array.from(n.querySelectorAll('tr')).map(tr => '| ' + Array.from(tr.children).map(td => td.textContent.replace(/\s+/g, ' ').trim()).join(' | ') + ' |').join('\n') + '\n'); continue; }
+      walk(n);
+      if (/^(P|H\d|LI|DIV|BR)$/.test(n.tagName)) out.push('\n');
+    }
+  };
+  walk(box);
+  return out.join(' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+async function fileToPart(f) {
+  const ext = (f.name.split('.').pop() || '').toLowerCase();
+  if (ext === 'pdf') return { name: f.name, base64: await readFileB64(f) };
+  if (ext === 'docx') {
+    const m = await loadLib('mammoth');
+    const r = await m.convertToHtml({ arrayBuffer: await f.arrayBuffer() });
+    return { name: f.name, text: htmlToText(r.value) };
+  }
+  if (ext === 'xlsx' || ext === 'xls') {
+    const X = await loadLib('XLSX');
+    const wb = X.read(await f.arrayBuffer(), { type: 'array' });
+    return { name: f.name, text: wb.SheetNames.map(n => '## ' + n + '\n' + X.utils.sheet_to_csv(wb.Sheets[n], { blankrows: false })).join('\n\n') };
+  }
+  if (ext === 'txt' || ext === 'md' || ext === 'csv') return { name: f.name, text: await f.text() };
+  if (ext === 'doc') throw new Error('ملفات وورد القديمة (.doc) مش مدعومة. افتحه في وورد واحفظه بصيغة .docx.');
+  throw new Error('الصيغة دي مش مدعومة: ' + f.name);
+}
 async function analyze() {
   const files = Array.from($('#pdfs').files || []);
   if (!files.length) { msg($('#globalMsg'), 'اختار ملف الكراسة الأول.', 'err'); return; }
@@ -832,7 +882,7 @@ async function analyze() {
   $('#anMsg').textContent = 'القراءة بتاخد من دقيقة لثلاث دقايق حسب حجم الكراسة.';
   try {
     const payload = { files: [], hints: $('#hints').value };
-    for (const f of files) payload.files.push({ name: f.name, base64: await readFileB64(f) });
+    for (const f of files) payload.files.push(await fileToPart(f));
     const r = await api('analyze', payload);
     applyAnalysis(r, files.map(f => f.name));
     msg($('#globalMsg'), 'تمت قراءة الكراسة. راجع البنود والكميات والأسعار قبل التصدير، خصوصًا البنود المعلّمة «يحتاج عرض سعر».', 'ok');
